@@ -75,7 +75,8 @@ const pos = b => b.getWorldPosition(new THREE.Vector3());
 
 async function cargarModelo() {
   const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const g = await gl.loadAsync('xbot.glb');
+  const buf = await (window.__glb || fetch('xbot.glb').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }));
+  const g = await gl.parseAsync(buf, '');
   rig.add(g.scene);
   g.scene.traverse(o => {
     if (o.isBone) B[o.name.replace(/^mixamorig:?/, '')] = o;

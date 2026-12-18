@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0D1020">
 <meta name="robots" content="noindex">
 <title>Swole · muñeco 3D (prototipo)</title>
-<link rel="preload" href="xbot.glb" as="fetch" type="model/gltf-binary" crossorigin>
+<script>window.__glb=fetch("xbot.glb").then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.arrayBuffer()});window.__glb.catch(function(){});</script>
 <link rel="modulepreload" href="app.js">
 <style>
   :root{--bg:#0D1020;--card:#161a2e;--line:#272c47;--ink:#eef0fa;--mut:#9aa0bd;--acc:#7A66FF;--suave:#B4A9FF;
@@ -14,22 +14,22 @@
   *{box-sizing:border-box}
   html,body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#1b1840 0%,var(--bg) 60%) fixed;color:var(--ink);min-height:100%}
   main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
-  .kick{font:600 12px/1 system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);margin:6px 0 6px}
+  .kick{font:600 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);margin:6px 0 6px}
   h1{font:800 28px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:-.02em;margin:0 0 14px}
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
-  .seg button{appearance:none;border:0;border-radius:10px;background:transparent;color:var(--mut);font:600 15px system-ui;padding:11px 8px;min-height:44px;cursor:pointer}
+  .seg button{appearance:none;border:0;border-radius:10px;background:transparent;color:var(--mut);font:600 15px system-ui,-apple-system,"Segoe UI",sans-serif;padding:11px 8px;min-height:44px;cursor:pointer}
   .seg button[aria-pressed=true]{background:#2a2556;color:#fff;box-shadow:inset 0 0 0 1px #4b40a8}
   #visor{position:relative;height:min(62vh,520px);min-height:340px;border-radius:22px;background:linear-gradient(180deg,#1a1e36 0%,#121528 100%);border:1px solid var(--line);overflow:hidden}
   #lienzo{display:block;width:100%;height:100%;touch-action:pan-y;outline:none;cursor:grab;opacity:0;transition:opacity .35s}
   #visor.girando #lienzo{cursor:grabbing}
   #visor.listo #lienzo{opacity:1}
-  #estado{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font:500 14px system-ui;pointer-events:none;transition:opacity .3s}
+  #estado{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font:500 14px system-ui,-apple-system,"Segoe UI",sans-serif;pointer-events:none;transition:opacity .3s}
   #visor.listo #estado{opacity:0}
   #estado::before{content:"";width:34px;height:34px;border-radius:50%;border:3px solid #2f3560;border-top-color:var(--acc);animation:g 1s linear infinite;margin-bottom:46px;grid-area:1/1}
   #estado span{grid-area:1/1;margin-top:30px}
   #visor.error #estado::before{display:none}
   @keyframes g{to{transform:rotate(1turn)}}
-  .pista{position:absolute;left:14px;bottom:12px;display:flex;gap:6px;align-items:center;color:var(--mut);font:500 13px system-ui;pointer-events:none}
+  .pista{position:absolute;left:14px;bottom:12px;display:flex;gap:6px;align-items:center;color:var(--mut);font:500 13px system-ui,-apple-system,"Segoe UI",sans-serif;pointer-events:none}
   #play{position:absolute;right:12px;bottom:12px;width:48px;height:48px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 20px #7a66ff55}
   #play svg{width:20px;height:20px}
   #play[data-on="1"] .p-play,#play[data-on="0"] .p-pausa{display:none}
@@ -39,9 +39,9 @@
   .mus i{flex:none;width:28px;height:10px;border-radius:6px;margin-top:5px}
   .mus .p{background:var(--acc);box-shadow:0 0 10px #7a66ff99}
   .mus .s{background:var(--suave);opacity:.75}
-  .mus b{display:block;font:600 12px system-ui;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
-  .mus span{font:500 16px/1.35 system-ui}
-  .nota{color:var(--mut);font:14px/1.45 system-ui;margin:14px 2px 0}
+  .mus b{display:block;font:600 12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+  .mus span{font:500 16px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .nota{color:var(--mut);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;margin:14px 2px 0}
 </style>
 </head>
 <body>
