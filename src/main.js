@@ -10,7 +10,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import POSES from './poses.json';
 
 const EJ = {
-  squat: { n: 'Sentadilla con barra', p: ['cuadriceps', 'gluteos'], s: ['isquios', 'lumbar', 'abs'], apoyo: ['A'], barra: true, palma: 'fwdC', agarre: 1.25 },
+  squat: { n: 'Sentadilla con barra', p: ['cuadriceps', 'gluteos'], s: ['isquios', 'lumbar', 'abs'], apoyo: ['A'], barra: true, palma: 'fwdC', agarre: 1.5 },
   pushup: { n: 'Flexiones', p: ['pecho'], s: ['triceps', 'hombros', 'abs'], apoyo: ['T'], manosPiso: true, barra: false, palma: 'abajo', agarre: 0, cam: { yaw: 62, pitch: 8 } },
 };
 const NOMBRE = { cuadriceps: 'Cuádriceps', gluteos: 'Glúteos', isquios: 'Isquiotibiales', lumbar: 'Espalda baja', abs: 'Abdominales', pecho: 'Pecho', triceps: 'Tríceps', hombros: 'Hombros' };
@@ -217,6 +217,16 @@ function aplicarPose(J, id) {
   const e = EJ[id];
   const esBrazo = b => /(Arm|ForeArm|Hand)$/.test(b);
   for (const [b] of CADENA) { if (!esBrazo(b)) orientar(b, objetivo[b]); }
+  /* los pies: si apoya la planta (sentadilla) el pie queda plano y solo gira hacia donde apunta; si apoya las puntas
+     (flexiones) el pie va como en la app y los dedos se doblan hasta quedar planos en el piso, hacia la cabeza */
+  for (const [l, s] of [['Left', 'L'], ['Right', 'R']]) {
+    if (e.apoyo.includes('A')) {
+      ponerMundo(B[l + 'Foot'], girarEnPiso(dir('A' + s, 'T' + s), J.fwdC).multiply(REPOSO[l + 'Foot']));
+      B[l + 'ToeBase'].quaternion.copy(REPOSO_LOCAL[l + 'ToeBase']); B[l + 'ToeBase'].updateMatrixWorld(true);
+    } else if (e.apoyo.includes('T')) {
+      ponerMundo(B[l + 'ToeBase'], girarEnPiso(new THREE.Vector3().subVectors(J.P, J['A' + s]), J.fwdC).multiply(REPOSO[l + 'ToeBase']));
+    }
+  }
   /* apoyo: los pies (o las puntas) quedan donde los pone la app */
   const obj = new THREE.Vector3(), act = new THREE.Vector3(); let n = 0;
   const hueso = { A: ['LeftFoot', 'RightFoot'], G: ['LeftHandMiddle1', 'RightHandMiddle1'], T: ['LeftToe_End', 'RightToe_End'] };
@@ -235,9 +245,11 @@ function aplicarPose(J, id) {
     /* la muñeca, medida desde el hombro (el maniquí no tiene el torso del mismo largo que la figura de la app); si la mano se
        apoya en el piso, va al piso */
     const T = barC
-      ? barC.clone().add(barAx.clone().multiplyScalar(J['G' + s].clone().sub(J.barC).dot(barAx) * escala)).add(new THREE.Vector3().subVectors(J['W' + s], J['G' + s]).multiplyScalar(escala * 1.6))
+      /* la barra cruza la palma justo debajo de los nudillos (8 cm sobre la muñeca) y queda delante de la palma, no adentro */
+      ? barC.clone().add(barAx.clone().multiplyScalar(J['G' + s].clone().sub(J.barC).dot(barAx) * escala))
+        .add(new THREE.Vector3().subVectors(J['W' + s], J['G' + s]).normalize().multiplyScalar(.08)).add(J.fwdC.clone().multiplyScalar(-.03))
       : S.clone().add(new THREE.Vector3().subVectors(J['W' + s], J['S' + s]).multiplyScalar(escala));
-    if (e.manosPiso) T.y = .035 * H;
+    if (e.manosPiso) T.y = .012 * H;   /* la muñeca a la altura de media palma: la mano queda apoyada */
     const st = T.clone().sub(S); let d = st.length(); st.normalize(); d = Math.min(d, (a + b2) * .999);
     const fs = J['S' + s], fe = new THREE.Vector3().subVectors(J['E' + s], fs), fw = new THREE.Vector3().subVectors(J['W' + s], fs).normalize();
     const polo = fe.sub(fw.clone().multiplyScalar(fe.dot(fw))); polo.sub(st.clone().multiplyScalar(polo.dot(st)));
@@ -249,8 +261,10 @@ function aplicarPose(J, id) {
     orientar(l + 'Arm', [ua, eje]); orientar(l + 'ForeArm', [fa, eje]);
     /* la mano: los dedos hacia donde van en la app y la palma según el ejercicio */
     const dm = new THREE.Vector3().subVectors(J['G' + s], J['W' + s]).normalize();
+    /* mano apoyada: los dedos en horizontal (si apuntan al piso, la palma no puede mirar abajo y la mano se dobla) */
+    if (e.manosPiso) { dm.y = 0; if (dm.lengthSq() < 1e-6) dm.set(J.fwdC.x, 0, J.fwdC.z); dm.normalize(); }
     orientar(l + 'Hand', [dm, l === 'Left' ? palmaN : palmaN.clone().negate()]);
-    if (e.agarre) cerrarDedos(l, dm, palmaN, e.agarre);
+    cerrarDedos(l, dm, palmaN, e.agarre);   /* también sin agarre: si no, al cambiar de ejercicio los dedos quedan cerrados */
   }
   /* que nada quede debajo del piso */
   rig.updateMatrixWorld(true);
@@ -261,6 +275,13 @@ function aplicarPose(J, id) {
     barra.visible = true; barra.position.copy(barC).add(new THREE.Vector3(0, suelo - bajo, 0));
     barra.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), barAx);
   } else barra.visible = false;
+}
+/* el giro (solo alrededor de la vertical) que lleva el frente de fábrica (+z) a la dirección d vista desde arriba */
+function girarEnPiso(d, resp) {
+  const h = new THREE.Vector3(d.x, 0, d.z);
+  if (h.lengthSq() < 1e-6) h.set(resp.x, 0, resp.z);
+  if (h.lengthSq() < 1e-6) h.set(0, 0, 1);
+  return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.normalize());
 }
 function orientar(b, o) {
   if (!o) return;
@@ -278,7 +299,21 @@ function cerrarDedos(l, dir, palma, ang) {
     q.setFromAxisAngle(eje, ang * (k === 1 ? .55 : .75));
     ponerMundo(b, q.multiply(b.getWorldQuaternion(new THREE.Quaternion())));
   }
+  /* el pulgar: abierto si no agarra; si agarra, gira hacia el lado de la palma y se cierra sobre la barra */
+  for (let k = 1; k <= 3; k++) { const b = B[l + 'HandThumb' + k]; if (b) { b.quaternion.copy(REPOSO_LOCAL[l + 'HandThumb' + k]); b.updateMatrixWorld(true); } }
+  if (!ang || !B[l + 'HandThumb2']) return;
+  const v = pos(B[l + 'HandThumb2']).sub(pos(B[l + 'HandThumb1']));
+  const signo = Math.sign(new THREE.Vector3().crossVectors(dir, v).dot(palma)) || 1;
+  q.setFromAxisAngle(dir, signo * PULGAR.gira * ang);
+  ponerMundo(B[l + 'HandThumb1'], q.multiply(B[l + 'HandThumb1'].getWorldQuaternion(new THREE.Quaternion())));
+  for (const k of [2, 3]) {
+    const b = B[l + 'HandThumb' + k], d = pos(B[l + 'HandThumb' + (k + 1)] || b).sub(pos(b)).normalize();
+    const e2 = new THREE.Vector3().crossVectors(d, palma).normalize();
+    q.setFromAxisAngle(e2, PULGAR.cierra * ang);
+    ponerMundo(b, q.multiply(b.getWorldQuaternion(new THREE.Quaternion())));
+  }
 }
+const PULGAR = { gira: .7, cierra: .35 };
 function ponerMundo(b, qMundo) {
   b.parent.getWorldQuaternion(tq2); b.quaternion.copy(tq2.invert().multiply(qMundo)); b.updateMatrixWorld(true);
 }
@@ -317,7 +352,7 @@ new ResizeObserver(tam).observe(caja);
 
 let ultimo = 0, raf = 0;
 function cuadro(now) {
-  raf = 0; const dt = ultimo ? Math.min(.05, (now - ultimo) / 1000) : 0; ultimo = now;
+  raf = 0; if (window.__quieto) return; const dt = ultimo ? Math.min(.05, (now - ultimo) / 1000) : 0; ultimo = now;
   if (play) t = (t + dt) % PERIODO;
   const u = facil(animU(t / PERIODO));
   aplicarPose(poseEn(actual, u), actual);
@@ -366,3 +401,22 @@ cargarModelo().then(() => {
   caja.classList.add('listo');
   window.__listo = Math.round(performance.now() - t0);
 }).catch(err => { console.error(err); $('#estado').textContent = 'No se pudo cargar el muñeco. Recargá la página.'; caja.classList.add('error'); });
+
+/* ---------- solo para revisar (con ?dbg): primer plano de un hueso en un momento y ángulo dados ---------- */
+if (new URLSearchParams(location.search).has('dbg')) window.__dbg = {
+  foto(id, u, hueso, yaw, pitch, dist) {
+    window.__quieto = true; play = false; if (actual !== id) elegir(id);
+    aplicarPose(poseEn(id, u), id);
+    const c = hueso ? pos(B[hueso]) : centro.clone(), y = THREE.MathUtils.degToRad(yaw), p = THREE.MathUtils.degToRad(pitch);
+    camara.position.set(c.x + Math.sin(y) * Math.cos(p) * dist, c.y + Math.sin(p) * dist, c.z + Math.cos(y) * Math.cos(p) * dist);
+    camara.lookAt(c); render.render(escena, camara);
+  },
+  reposo() {
+    window.__quieto = true; rig.position.set(0, 0, 0);
+    for (const k in B) B[k].quaternion.copy(REPOSO_LOCAL[k]);
+    rig.updateMatrixWorld(true); const r = {};
+    for (const k in B) if (/^Left(Hand|Foot|Toe)/.test(k)) r[k] = pos(B[k]).toArray().map(v => +v.toFixed(3));
+    return r;
+  },
+  med() { const r = {}; for (const k of ['LeftHand', 'LeftHandMiddle1', 'LeftHandMiddle4', 'LeftFoot', 'LeftToeBase', 'LeftToe_End', 'LeftForeArm', 'LeftLeg', 'Head', 'HeadTop_End', 'Neck']) if (B[k]) r[k] = pos(B[k]).toArray().map(v => +v.toFixed(3)); return { H, r }; },
+};
